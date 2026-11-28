@@ -50,11 +50,13 @@ public class CaptureService extends Service {
         reader.setOnImageAvailableListener(r -> {
             Image image=r.acquireLatestImage();
             if (image==null) return;
-            int w=image.getWidth(),h=image.getHeight();
+            if (framePending) {
+                int w=image.getWidth(),h=image.getHeight();
+                framePending=false;
+                android.util.Log.i("AutoLing","Frame uji diterima: "+w+"x"+h+
+                    ". Deteksi bentuk dan kemiringan pedang belum diaktifkan/tervalidasi.");
+            }
             image.close();
-            framePending=false;
-            android.util.Log.i("AutoLing","Frame layar diterima: "+w+"x"+h+
-                ". Belum ada klasifikasi pedang tervalidasi.");
         },new Handler(Looper.getMainLooper()));
         display=projection.createVirtualDisplay("AutoLingScreen",dm.widthPixels,dm.heightPixels,
             dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
