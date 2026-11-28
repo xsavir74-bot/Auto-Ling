@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Auto Ling</string>
+    <string name="accessibility_service_description">Mengizinkan Auto Ling menjalankan gesture layar yang diminta pengguna.</string>
+</resources>
