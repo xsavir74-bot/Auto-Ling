@@ -1,8 +1,12 @@
 package com.autoling.app;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
 import android.os.Bundle;
-import android.os.CountDownTimer;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -12,170 +16,77 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    private final int white = Color.WHITE;
-    private final int lavender = Color.rgb(220, 202, 255);
+    private static final int REQ_CAPTURE = 41;
+    private TextView status;
     private LinearLayout root;
-    private TextView stageText;
-    private TextView timerText;
-    private Button startButton;
-    private CountDownTimer timer;
-    private int step = 0;
-    private boolean running = false;
-    private static final long STEP_MS = 900L;
 
     private GradientDrawable shape(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(radius);
-        return d;
+        d.setColor(color); d.setCornerRadius(radius); return d;
     }
-
-    private TextView text(String value, int size, int color) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        return t;
+    private TextView text(String s, int size, int color) {
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(size);
+        t.setTextColor(color); return t;
     }
-
-    private Button button(String label) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextColor(white);
-        b.setAllCaps(false);
-        b.setBackground(shape(Color.rgb(126, 75, 190), 18));
+    private Button button(String s) {
+        Button b = new Button(this); b.setText(s); b.setAllCaps(false);
+        b.setTextColor(Color.WHITE); b.setBackground(shape(Color.rgb(126,75,190),18));
         return b;
     }
-
-    @Override
-    public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(34, 20, 54));
-        getWindow().setNavigationBarColor(Color.rgb(34, 20, 54));
-        showHome();
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Color.rgb(34,20,54));
+        getWindow().setNavigationBarColor(Color.rgb(34,20,54));
+        render();
     }
-
-    private void showHome() {
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 28, 24, 24);
-        root.setBackground(new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            new int[]{Color.rgb(26, 15, 43), Color.rgb(69, 32, 112)}
-        ));
+    private void render() {
+        root = new LinearLayout(this); root.setOrientation(1); root.setPadding(24,28,24,24);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{Color.rgb(26,15,43),Color.rgb(69,32,112)}));
         setContentView(root);
-
-        TextView logo = text("AUTO LING", 30, white);
-        logo.setTypeface(null, Typeface.BOLD);
-        logo.setGravity(Gravity.CENTER);
-        root.addView(logo, new LinearLayout.LayoutParams(-1, 70));
-
-        TextView subtitle = text("PANDUAN COMBO 4 PEDANG", 15, lavender);
-        subtitle.setTypeface(null, Typeface.BOLD);
-        subtitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams subp = new LinearLayout.LayoutParams(-1, -2);
-        subp.setMargins(0, 8, 0, 22);
-        root.addView(subtitle, subp);
-
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(20, 24, 20, 24);
-        panel.setGravity(Gravity.CENTER);
-        panel.setBackground(shape(Color.rgb(65, 45, 88), 22));
-        root.addView(panel, new LinearLayout.LayoutParams(-1, -2));
-
-        TextView label = text("STATUS PANDUAN", 12, lavender);
-        label.setTypeface(null, Typeface.BOLD);
-        panel.addView(label);
-
-        stageText = text("Siap saat lu mengaktifkan ulti", 21, white);
-        stageText.setTypeface(null, Typeface.BOLD);
-        stageText.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams stagep = new LinearLayout.LayoutParams(-1, -2);
-        stagep.setMargins(0, 18, 0, 12);
-        panel.addView(stageText, stagep);
-
-        timerText = text("4 PEDANG", 16, lavender);
-        timerText.setGravity(Gravity.CENTER);
-        panel.addView(timerText);
-
-        startButton = button("MULAI PANDUAN 4 PEDANG");
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
-        bp.setMargins(0, 22, 0, 0);
-        panel.addView(startButton, bp);
-        startButton.setOnClickListener(v -> startSequence());
-
-        Button reset = button("RESET");
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-        rp.setMargins(0, 12, 0, 0);
-        panel.addView(reset, rp);
-        reset.setOnClickListener(v -> resetSequence());
-
-        TextView note = text(
-            "Panduan berjalan di Auto Ling. Lu tetap mengendalikan Ling dan mengambil pedang di dalam game.",
-            12, lavender
-        );
-        note.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
-        np.setMargins(8, 20, 8, 0);
-        root.addView(note, np);
-
-        TextView footer = text("Tanpa key • Tanpa Firebase • Tanpa akses game", 11, lavender);
-        footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
-        fp.setMargins(0, 20, 0, 0);
-        root.addView(footer, fp);
+        TextView title=text("AUTO LING",30,Color.WHITE); title.setTypeface(null,Typeface.BOLD);
+        title.setGravity(Gravity.CENTER); root.addView(title,new LinearLayout.LayoutParams(-1,70));
+        TextView sub=text("DETEKSI LAYAR • PROTOTIPE",14,Color.rgb(220,202,255));
+        sub.setGravity(Gravity.CENTER); root.addView(sub,new LinearLayout.LayoutParams(-1,42));
+        LinearLayout panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(18,20,18,20);
+        panel.setBackground(shape(Color.rgb(65,45,88),22)); root.addView(panel);
+        status=text("Status: belum ada izin tangkap layar",15,Color.WHITE);
+        panel.addView(status);
+        Button capture=button("IZINKAN TANGKAP LAYAR");
+        panel.addView(capture); capture.setOnClickListener(v -> requestCapture());
+        Button overlay=button("IZINKAN TOMBOL MELAYANG");
+        panel.addView(overlay); overlay.setOnClickListener(v -> requestOverlay());
+        Button start=button("AKTIFKAN PANEL AUTO LING");
+        panel.addView(start); start.setOnClickListener(v -> {
+            if (!Settings.canDrawOverlays(this)) { requestOverlay(); return; }
+            startService(new Intent(this, OverlayService.class));
+            status.setText("Panel aktif. Tekan tombol melayang saat ingin mengambil frame layar.");
+        });
+        Button access=button("BUKA PENGATURAN AKSESIBILITAS");
+        panel.addView(access); access.setOnClickListener(v ->
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        TextView info=text("Tahap ini menyiapkan tangkap layar dan panel manual. Pembacaan arah/kemiringan pedang masih perlu diuji dengan frame MLBB asli; aplikasi belum melakukan tap otomatis.",13,Color.rgb(230,218,255));
+        info.setPadding(4,18,4,0); root.addView(info);
+        TextView footer=text("Tanpa activation key • Tanpa Firebase",11,Color.rgb(220,202,255));
+        footer.setGravity(Gravity.CENTER); root.addView(footer);
     }
-
-    private void startSequence() {
-        if (running) return;
-        running = true;
-        step = 0;
-        startButton.setEnabled(false);
-        runStep();
+    private void requestCapture() {
+        MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(m.createScreenCaptureIntent(),REQ_CAPTURE);
     }
-
-    private void runStep() {
-        if (step >= 4) {
-            running = false;
-            stageText.setText("Panduan selesai");
-            timerText.setText("ULANGI UNTUK LATIHAN");
-            startButton.setEnabled(true);
-            startButton.setText("MULAI LAGI");
-            return;
-        }
-
-        final int current = step + 1;
-        stageText.setText("ARAH PEDANG " + current);
-        timerText.setText("SIAP...");
-        timer = new CountDownTimer(STEP_MS, 100) {
-            @Override
-            public void onTick(long millisUntilFinished) {
-                timerText.setText(String.format(java.util.Locale.getDefault(),
-                    "%.1f detik", millisUntilFinished / 1000.0));
-            }
-
-            @Override
-            public void onFinish() {
-                step++;
-                runStep();
-            }
-        }.start();
+    private void requestOverlay() {
+        if (!Settings.canDrawOverlays(this)) {
+            Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:"+getPackageName())); startActivity(i);
+        } else status.setText("Izin tombol melayang sudah aktif.");
     }
-
-    private void resetSequence() {
-        if (timer != null) timer.cancel();
-        running = false;
-        step = 0;
-        stageText.setText("Siap saat lu mengaktifkan ulti");
-        timerText.setText("4 PEDANG");
-        startButton.setEnabled(true);
-        startButton.setText("MULAI PANDUAN 4 PEDANG");
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (timer != null) timer.cancel();
-        super.onDestroy();
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request==REQ_CAPTURE && result==RESULT_OK && data!=null) {
+            Intent s=new Intent(this,CaptureService.class);
+            s.putExtra(CaptureService.EXTRA_RESULT,result); s.putExtra(CaptureService.EXTRA_DATA,data);
+            if (android.os.Build.VERSION.SDK_INT>=26) startForegroundService(s); else startService(s);
+            status.setText("Izin tangkap layar diberikan. Aktifkan tombol melayang untuk uji frame.");
+        } else if (request==REQ_CAPTURE) status.setText("Izin tangkap layar belum diberikan.");
     }
 }
