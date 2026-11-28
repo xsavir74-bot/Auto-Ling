@@ -29,9 +29,12 @@ public class CaptureService extends Service {
     private VirtualDisplay display;
     private ImageReader reader;
     private volatile boolean framePending=false;
+    private HandlerThread workerThread;
 
     @Override public void onCreate() {
         super.onCreate();
+        workerThread=new HandlerThread("AutoLingFrameWorker");
+        workerThread.start();
         NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT>=26) nm.createNotificationChannel(
             new NotificationChannel("autoling_capture","Auto Ling capture",NotificationManager.IMPORTANCE_LOW));
@@ -78,7 +81,7 @@ public class CaptureService extends Service {
             } finally {
                 image.close();
             }
-        },new Handler(Looper.getMainLooper()));
+        },new Handler(workerThread.getLooper()));
         display=projection.createVirtualDisplay("AutoLingScreen",dm.widthPixels,dm.heightPixels,
             dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
     }
@@ -175,6 +178,7 @@ public class CaptureService extends Service {
         if (display!=null) display.release();
         if (reader!=null) reader.close();
         if (projection!=null) projection.stop();
+        if (workerThread!=null) workerThread.quitSafely();
         super.onDestroy();
     }
     @Override public android.os.IBinder onBind(Intent i) { return null; }
