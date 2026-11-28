@@ -25,7 +25,7 @@ public class OverlayService extends Service {
         take.setTextColor(Color.WHITE); take.setBackgroundColor(Color.rgb(126,75,190));
         take.setOnClickListener(v -> {
             Intent i=new Intent(this,CaptureService.class); i.setAction(CaptureService.ACTION_FRAME);
-            if (Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
+            startService(i);
         });
         Button close=new Button(this); close.setText("TUTUP"); close.setOnClickListener(v -> stopSelf());
         panel.addView(take); panel.addView(close);
