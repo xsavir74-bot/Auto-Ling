@@ -43,6 +43,13 @@ public class LingAccessibilityService extends AccessibilityService {
     }
 
     public static boolean tap(float x,float y) {
-        return swipe(x,y,x+1,y+1,70);
+        LingAccessibilityService service=instance;
+        if (service==null || Build.VERSION.SDK_INT<24) return false;
+        Path path=new Path();
+        path.moveTo(x,y);
+        GestureDescription.StrokeDescription stroke=
+            new GestureDescription.StrokeDescription(path,0,80);
+        GestureDescription gesture=new GestureDescription.Builder().addStroke(stroke).build();
+        return service.dispatchGesture(gesture,null,null);
     }
 }
