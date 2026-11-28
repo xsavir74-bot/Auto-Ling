@@ -9,6 +9,12 @@ import android.media.Image;
 import android.media.ImageReader;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.MediaStore;
+import java.io.OutputStream;
+import java.io.File;
 import android.os.*;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
@@ -110,6 +116,49 @@ public class CaptureService extends Service {
         }
         report.append(". Ini kandidat tepi/garis, BELUM klasifikasi pedang Ling.");
         android.util.Log.i("AutoLing",report.toString());
+        saveDiagnosticFrame(bitmap);
+    }
+
+    private void saveDiagnosticFrame(Bitmap bitmap) {
+        OutputStream stream=null;
+        Uri uri=null;
+        try {
+            String name="AutoLing_Uji_"+System.currentTimeMillis()+".jpg";
+            ContentValues values=new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,name);
+            values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
+            if (Build.VERSION.SDK_INT>=29) {
+                values.put(MediaStore.Images.Media.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/Auto Ling");
+                values.put(MediaStore.Images.Media.IS_PENDING,1);
+            } else {
+                if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    !=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    android.util.Log.e("AutoLing","Izin penyimpanan belum diberikan; frame tidak disimpan.");
+                    return;
+                }
+                File folder=new File(Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_PICTURES),"Auto Ling");
+                if (!folder.exists() && !folder.mkdirs()) throw new java.io.IOException("Gagal membuat folder");
+                File file=new File(folder,name);
+                values.put(MediaStore.Images.Media.DATA,file.getAbsolutePath());
+            }
+            uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+            if (uri==null) throw new java.io.IOException("MediaStore tidak memberi URI");
+            stream=getContentResolver().openOutputStream(uri);
+            if (stream==null || !bitmap.compress(Bitmap.CompressFormat.JPEG,92,stream))
+                throw new java.io.IOException("Gagal menulis JPEG");
+            stream.flush();
+            if (Build.VERSION.SDK_INT>=29) {
+                ContentValues done=new ContentValues(); done.put(MediaStore.Images.Media.IS_PENDING,0);
+                getContentResolver().update(uri,done,null,null);
+            }
+            android.util.Log.i("AutoLing","Foto diagnostik tersimpan: "+uri);
+        } catch (Exception e) {
+            if (uri!=null) getContentResolver().delete(uri,null,null);
+            android.util.Log.e("AutoLing","Gagal menyimpan foto diagnostik",e);
+        } finally {
+            if (stream!=null) try { stream.close(); } catch (Exception ignored) {}
+        }
     }
 
     private void captureNext() {
