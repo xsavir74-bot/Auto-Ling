@@ -19,7 +19,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    private static final int REQ_CAPTURE = 41;\n    private static final int REQ_STORAGE = 42;
+    private static final int REQ_CAPTURE = 41;
+    private static final int REQ_STORAGE = 42;
     private TextView status;
     private LinearLayout root;
 
@@ -74,8 +75,22 @@ public class MainActivity extends Activity {
         footer.setGravity(Gravity.CENTER); root.addView(footer);
     }
     private void requestCapture() {
+        if (Build.VERSION.SDK_INT<=28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},REQ_STORAGE);
+            return;
+        }
+        launchCaptureConsent();
+    }
+    private void launchCaptureConsent() {
         MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         startActivityForResult(m.createScreenCaptureIntent(),REQ_CAPTURE);
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(request,permissions,results);
+        if (request==REQ_STORAGE) {
+            if (results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED) launchCaptureConsent();
+            else status.setText("Izin simpan foto ditolak; frame tidak dapat disimpan pada Android lama.");
+        }
     }
     private void requestOverlay() {
         if (!Settings.canDrawOverlays(this)) {
