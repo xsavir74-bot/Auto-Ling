@@ -3,6 +3,10 @@ package com.autoling.app;
 import android.app.*;
 import android.content.*;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.Image;
@@ -39,11 +43,9 @@ public class CaptureService extends Service {
         if (Build.VERSION.SDK_INT>=26) nm.createNotificationChannel(
             new NotificationChannel("autoling_capture","Auto Ling capture",NotificationManager.IMPORTANCE_LOW));
     }
-
     @Override public int onStartCommand(Intent intent,int flags,int id) {
         if (intent!=null && ACTION_FRAME.equals(intent.getAction())) {
-            captureNext();
-            return START_STICKY;
+            captureNext(); return START_STICKY;
         }
         if (intent!=null && intent.hasExtra(EXTRA_DATA) && projection==null) {
             Notification.Builder nb=Build.VERSION.SDK_INT>=26
@@ -58,12 +60,11 @@ public class CaptureService extends Service {
         }
         return START_STICKY;
     }
-
     private void setupDisplay() {
         DisplayMetrics dm=new DisplayMetrics();
         WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         wm.getDefaultDisplay().getRealMetrics(dm);
-        reader=ImageReader.newInstance(dm.widthPixels,dm.heightPixels,android.graphics.PixelFormat.RGBA_8888,3);
+        reader=ImageReader.newInstance(dm.widthPixels,dm.heightPixels,PixelFormat.RGBA_8888,3);
         reader.setOnImageAvailableListener(r -> {
             Image image=r.acquireLatestImage();
             if (image==null) return;
@@ -78,14 +79,11 @@ public class CaptureService extends Service {
                 }
             } catch (Exception e) {
                 android.util.Log.e("AutoLing","Gagal memproses frame layar",e);
-            } finally {
-                image.close();
-            }
+            } finally { image.close(); }
         },new Handler(workerThread.getLooper()));
         display=projection.createVirtualDisplay("AutoLingScreen",dm.widthPixels,dm.heightPixels,
             dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
     }
-
     private Bitmap toBitmap(Image image) {
         Image.Plane[] planes=image.getPlanes();
         if (planes==null || planes.length==0) return null;
@@ -98,16 +96,13 @@ public class CaptureService extends Service {
             int row=y*rowStride;
             for (int x=0;x<width;x++) {
                 int p=row+x*pixelStride;
-                int red=buffer.get(p)&255;
-                int green=buffer.get(p+1)&255;
-                int blue=buffer.get(p+2)&255;
-                int alpha=buffer.get(p+3)&255;
+                int red=buffer.get(p)&255, green=buffer.get(p+1)&255;
+                int blue=buffer.get(p+2)&255, alpha=buffer.get(p+3)&255;
                 colors[y*width+x]=(alpha<<24)|(red<<16)|(green<<8)|blue;
             }
         }
         return Bitmap.createBitmap(colors,width,height,Bitmap.Config.ARGB_8888);
     }
-
     private void analyze(Bitmap bitmap) {
         List<FrameAnalyzer.Line> lines=FrameAnalyzer.findLineCandidates(bitmap);
         StringBuilder report=new StringBuilder("Frame uji ").append(bitmap.getWidth())
@@ -117,14 +112,39 @@ public class CaptureService extends Service {
             report.append(" | ").append(Math.round(line.angle)).append(" derajat/")
                 .append(line.votes).append(" suara");
         }
-        report.append(". Ini kandidat tepi/garis, BELUM klasifikasi pedang Ling.");
+        report.append(". Kandidat tepi/garis saja, BELUM klasifikasi pedang Ling.");
         android.util.Log.i("AutoLing",report.toString());
-        saveDiagnosticFrame(bitmap);
+        Bitmap annotated=drawCandidates(bitmap,lines);
+        try { saveDiagnosticFrame(annotated); }
+        finally { if (annotated!=bitmap) annotated.recycle(); }
     }
-
+    private Bitmap drawCandidates(Bitmap source,List<FrameAnalyzer.Line> lines) {
+        Bitmap out=source.copy(Bitmap.Config.ARGB_8888,true);
+        Canvas canvas=new Canvas(out);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.rgb(255,70,70)); paint.setStrokeWidth(Math.max(3f,source.getWidth()/360f));
+        paint.setStyle(Paint.Style.STROKE);
+        double sx=source.getWidth()/320.0;
+        double sy=source.getHeight()/(source.getHeight()*320.0/source.getWidth());
+        double diag=Math.hypot(320.0,source.getHeight()*320.0/source.getWidth());
+        for (int i=0;i<lines.size();i++) {
+            FrameAnalyzer.Line line=lines.get(i);
+            double a=Math.toRadians(line.angle);
+            double cx=line.rho*Math.cos(a), cy=line.rho*Math.sin(a);
+            double dx=-Math.sin(a), dy=Math.cos(a);
+            float x1=(float)((cx-diag*dx)*sx), y1=(float)((cy-diag*dy)*sy);
+            float x2=(float)((cx+diag*dx)*sx), y2=(float)((cy+diag*dy)*sy);
+            paint.setAlpha(Math.max(90,220-i*15));
+            canvas.drawLine(x1,y1,x2,y2,paint);
+        }
+        Paint label=new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(Color.WHITE); label.setTextSize(Math.max(24f,source.getWidth()/28f));
+        label.setShadowLayer(4,2,2,Color.BLACK);
+        canvas.drawText("AUTO LING - KANDIDAT GARIS (BUKAN PEDANG)",18,Math.max(36,source.getHeight()*0.06f),label);
+        return out;
+    }
     private void saveDiagnosticFrame(Bitmap bitmap) {
-        OutputStream stream=null;
-        Uri uri=null;
+        OutputStream stream=null; Uri uri=null;
         try {
             String name="AutoLing_Uji_"+System.currentTimeMillis()+".jpg";
             ContentValues values=new ContentValues();
@@ -136,8 +156,7 @@ public class CaptureService extends Service {
             } else {
                 if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     !=android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    android.util.Log.e("AutoLing","Izin penyimpanan belum diberikan; frame tidak disimpan.");
-                    return;
+                    android.util.Log.e("AutoLing","Izin penyimpanan belum diberikan; frame tidak disimpan."); return;
                 }
                 File folder=new File(Environment.getExternalStoragePublicDirectory(
                     Environment.DIRECTORY_PICTURES),"Auto Ling");
@@ -159,20 +178,15 @@ public class CaptureService extends Service {
         } catch (Exception e) {
             if (uri!=null) getContentResolver().delete(uri,null,null);
             android.util.Log.e("AutoLing","Gagal menyimpan foto diagnostik",e);
-        } finally {
-            if (stream!=null) try { stream.close(); } catch (Exception ignored) {}
-        }
+        } finally { if (stream!=null) try { stream.close(); } catch (Exception ignored) {} }
     }
-
     private void captureNext() {
         if (projection==null || reader==null) {
-            android.util.Log.w("AutoLing","Capture belum siap; izinkan tangkap layar dahulu");
-            return;
+            android.util.Log.w("AutoLing","Capture belum siap; izinkan tangkap layar dahulu"); return;
         }
         framePending=true;
         android.util.Log.i("AutoLing","Menunggu frame terbaru untuk analisis garis.");
     }
-
     @Override public void onDestroy() {
         framePending=false;
         if (display!=null) display.release();
@@ -181,5 +195,5 @@ public class CaptureService extends Service {
         if (workerThread!=null) workerThread.quitSafely();
         super.onDestroy();
     }
-    @Override public android.os.IBinder onBind(Intent i) { return null; }
+    @Override public IBinder onBind(Intent i) { return null; }
 }
