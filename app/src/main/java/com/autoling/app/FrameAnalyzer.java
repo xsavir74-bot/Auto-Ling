@@ -4,18 +4,18 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
-/** Lightweight diagnostic line detector. It reports geometric candidates only;
- * it does not classify a line as a Ling sword. */
+/** Geometric Hough line candidates for diagnostics only; not a Ling sword classifier. */
 public final class FrameAnalyzer {
     public static final class Line {
         public final double angle;
+        public final int rho;
         public final int votes;
-        Line(double angle, int votes) { this.angle = angle; this.votes = votes; }
+        Line(double angle, int rho, int votes) {
+            this.angle = angle; this.rho = rho; this.votes = votes;
+        }
     }
-
     private FrameAnalyzer() {}
 
     public static List<Line> findLineCandidates(Bitmap source) {
@@ -35,8 +35,6 @@ public final class FrameAnalyzer {
             double a = Math.toRadians(t);
             cos[t] = Math.cos(a); sin[t] = Math.sin(a);
         }
-
-        // Sobel edge magnitude, sampled every second pixel to keep this inexpensive.
         for (int y = 1; y < h - 1; y += 2) {
             for (int x = 1; x < w - 1; x += 2) {
                 int gx = luminance(pixels[y*w+x+1]) + 2*luminance(pixels[(y-1)*w+x+1])
@@ -66,7 +64,7 @@ public final class FrameAnalyzer {
                         if (acc[tt][r + dr] > votes) { peak = false; break; }
                     }
                 }
-                if (peak) lines.add(new Line(t, votes));
+                if (peak) lines.add(new Line(t, r - diag, votes));
             }
         }
         Collections.sort(lines, (a, b) -> Integer.compare(b.votes, a.votes));
@@ -76,7 +74,7 @@ public final class FrameAnalyzer {
             for (Line kept : result) {
                 int d = Math.abs((int)line.angle - (int)kept.angle);
                 d = Math.min(d, 180 - d);
-                if (d < 8 && Math.abs(line.votes - kept.votes) < 12) {
+                if (d < 8 && Math.abs(line.rho - kept.rho) < 10) {
                     duplicate = true; break;
                 }
             }
@@ -85,7 +83,6 @@ public final class FrameAnalyzer {
         }
         return result;
     }
-
     private static int luminance(int color) {
         return (77*Color.red(color) + 150*Color.green(color) + 29*Color.blue(color)) >> 8;
     }
