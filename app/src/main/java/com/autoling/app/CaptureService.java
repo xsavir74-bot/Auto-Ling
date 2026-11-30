@@ -109,22 +109,26 @@ public class CaptureService extends Service {
     }
     private boolean analyze(Bitmap bitmap) {
         List<FrameAnalyzer.Line> lines=FrameAnalyzer.findLineCandidates(bitmap);
+        List<SwordCandidateDetector.Candidate> swords=SwordCandidateDetector.findCandidates(bitmap);
         StringBuilder report=new StringBuilder("Frame uji ").append(bitmap.getWidth())
-            .append("x").append(bitmap.getHeight()).append("; kandidat garis: ").append(lines.size());
-        for (int i=0;i<lines.size() && i<5;i++) {
-            FrameAnalyzer.Line line=lines.get(i);
-            report.append(" | ").append(Math.round(line.angle)).append(" derajat/")
-                .append(line.votes).append(" suara");
+            .append("x").append(bitmap.getHeight()).append("; garis: ").append(lines.size())
+            .append("; kandidat visual memanjang: ").append(swords.size());
+        for (int i=0;i<swords.size() && i<8;i++) {
+            SwordCandidateDetector.Candidate candidate=swords.get(i);
+            report.append(" | (").append(Math.round(candidate.centerX)).append(",")
+                .append(Math.round(candidate.centerY)).append(") sudut ")
+                .append(Math.round(candidate.angleDegrees)).append(" derajat");
         }
-        report.append(". Kandidat tepi/garis saja, BELUM klasifikasi pedang Ling.");
+        report.append(". Kandidat visual eksperimental, BELUM dipastikan pedang Ling; tidak ada gesture otomatis.");
         android.util.Log.i("AutoLing",report.toString());
-        Bitmap annotated=drawCandidates(bitmap,lines);
+        Bitmap annotated=drawCandidates(bitmap,lines,swords);
         boolean saved=false;
         try { saved=saveDiagnosticFrame(annotated); }
         finally { if (annotated!=bitmap) annotated.recycle(); }
         return saved;
     }
-    private Bitmap drawCandidates(Bitmap source,List<FrameAnalyzer.Line> lines) {
+    private Bitmap drawCandidates(Bitmap source,List<FrameAnalyzer.Line> lines,
+            List<SwordCandidateDetector.Candidate> swords) {
         Bitmap out=source.copy(Bitmap.Config.ARGB_8888,true);
         Canvas canvas=new Canvas(out);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -143,10 +147,24 @@ public class CaptureService extends Service {
             paint.setAlpha(Math.max(90,220-i*15));
             canvas.drawLine(x1,y1,x2,y2,paint);
         }
+        paint.setColor(Color.rgb(40,255,170));
+        paint.setStrokeWidth(Math.max(4f,source.getWidth()/260f));
+        for (int i=0;i<swords.size();i++) {
+            SwordCandidateDetector.Candidate candidate=swords.get(i);
+            canvas.drawRect(candidate.left*sx,candidate.top*sy,
+                (candidate.right+1)*sx,(candidate.bottom+1)*sy,paint);
+            Paint number=new Paint(Paint.ANTI_ALIAS_FLAG);
+            number.setColor(Color.WHITE);
+            number.setTextSize(Math.max(22f,source.getWidth()/34f));
+            number.setShadowLayer(4,2,2,Color.BLACK);
+            canvas.drawText("C"+(i+1),candidate.left*sx,
+                Math.max(24,candidate.top*sy-4),number);
+        }
         Paint label=new Paint(Paint.ANTI_ALIAS_FLAG);
         label.setColor(Color.WHITE); label.setTextSize(Math.max(24f,source.getWidth()/28f));
         label.setShadowLayer(4,2,2,Color.BLACK);
-        canvas.drawText("AUTO LING - KANDIDAT GARIS (BUKAN PEDANG)",18,Math.max(36,source.getHeight()*0.06f),label);
+        canvas.drawText("AUTO LING - KANDIDAT VISUAL (BELUM TERVERIFIKASI)",
+            18,Math.max(36,source.getHeight()*0.06f),label);
         return out;
     }
     private boolean saveDiagnosticFrame(Bitmap bitmap) {
