@@ -151,14 +151,14 @@ public class CaptureService extends Service {
         paint.setStrokeWidth(Math.max(4f,source.getWidth()/260f));
         for (int i=0;i<swords.size();i++) {
             SwordCandidateDetector.Candidate candidate=swords.get(i);
-            canvas.drawRect(candidate.left*sx,candidate.top*sy,
-                (candidate.right+1)*sx,(candidate.bottom+1)*sy,paint);
+            canvas.drawRect((float)(candidate.left*sx),(float)(candidate.top*sy),
+                (float)((candidate.right+1)*sx),(float)((candidate.bottom+1)*sy),paint);
             Paint number=new Paint(Paint.ANTI_ALIAS_FLAG);
             number.setColor(Color.WHITE);
             number.setTextSize(Math.max(22f,source.getWidth()/34f));
             number.setShadowLayer(4,2,2,Color.BLACK);
-            canvas.drawText("C"+(i+1),candidate.left*sx,
-                Math.max(24,candidate.top*sy-4),number);
+            canvas.drawText("C"+(i+1),(float)(candidate.left*sx),
+                (float)Math.max(24,candidate.top*sy-4),number);
         }
         Paint label=new Paint(Paint.ANTI_ALIAS_FLAG);
         label.setColor(Color.WHITE); label.setTextSize(Math.max(24f,source.getWidth()/28f));
