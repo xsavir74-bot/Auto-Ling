@@ -75,10 +75,14 @@ public class CaptureService extends Service {
                     if (bitmap!=null) {
                         analyze(bitmap);
                         bitmap.recycle();
+                        showMessage("Frame berhasil diproses. Cek Galeri > Pictures > Auto Ling.");
+                    } else {
+                        showMessage("Frame layar kosong. Coba tekan lagi.");
                     }
                 }
             } catch (Exception e) {
                 android.util.Log.e("AutoLing","Gagal memproses frame layar",e);
+                showMessage("Gagal memproses layar: " + e.getClass().getSimpleName());
             } finally { image.close(); }
         },new Handler(workerThread.getLooper()));
         display=projection.createVirtualDisplay("AutoLingScreen",dm.widthPixels,dm.heightPixels,
@@ -143,8 +147,10 @@ public class CaptureService extends Service {
         canvas.drawText("AUTO LING - KANDIDAT GARIS (BUKAN PEDANG)",18,Math.max(36,source.getHeight()*0.06f),label);
         return out;
     }
+    private volatile boolean saveSucceeded=false;
     private void saveDiagnosticFrame(Bitmap bitmap) {
         OutputStream stream=null; Uri uri=null;
+        saveSucceeded=false;
         try {
             String name="AutoLing_Uji_"+System.currentTimeMillis()+".jpg";
             ContentValues values=new ContentValues();
@@ -174,18 +180,37 @@ public class CaptureService extends Service {
                 ContentValues done=new ContentValues(); done.put(MediaStore.Images.Media.IS_PENDING,0);
                 getContentResolver().update(uri,done,null,null);
             }
+            saveSucceeded=true;
             android.util.Log.i("AutoLing","Foto diagnostik tersimpan: "+uri);
         } catch (Exception e) {
             if (uri!=null) getContentResolver().delete(uri,null,null);
             android.util.Log.e("AutoLing","Gagal menyimpan foto diagnostik",e);
+            showMessage("Foto gagal disimpan: " + e.getClass().getSimpleName());
         } finally { if (stream!=null) try { stream.close(); } catch (Exception ignored) {} }
     }
+    private void showMessage(String message) {
+        new Handler(Looper.getMainLooper()).post(() ->
+            android.widget.Toast.makeText(getApplicationContext(),message,android.widget.Toast.LENGTH_LONG).show());
+    }
     private void captureNext() {
-        if (projection==null || reader==null) {
-            android.util.Log.w("AutoLing","Capture belum siap; izinkan tangkap layar dahulu"); return;
+        if (projection==null || reader==null || display==null) {
+            android.util.Log.w("AutoLing","Capture belum siap; izinkan tangkap layar dahulu");
+            showMessage("Tangkap layar belum aktif. Buka Auto Ling lalu tekan IZINKAN TANGKAP LAYAR.");
+            return;
+        }
+        if (framePending) {
+            showMessage("Sedang mengambil frame. Tunggu sebentar ya.");
+            return;
         }
         framePending=true;
+        showMessage("Tombol diterima. Mengambil gambar layar...");
         android.util.Log.i("AutoLing","Menunggu frame terbaru untuk analisis garis.");
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (framePending) {
+                framePending=false;
+                showMessage("Belum menerima frame layar. Aktifkan ulang izin tangkap layar lalu coba lagi.");
+            }
+        },4000);
     }
     @Override public void onDestroy() {
         framePending=false;
