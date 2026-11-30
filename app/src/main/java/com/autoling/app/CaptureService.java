@@ -162,7 +162,7 @@ public class CaptureService extends Service {
             } else {
                 if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     !=android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    android.util.Log.e("AutoLing","Izin penyimpanan belum diberikan; frame tidak disimpan."); return;
+                    android.util.Log.e("AutoLing","Izin penyimpanan belum diberikan; frame tidak disimpan."); showMessage("Izin penyimpanan belum diberikan. Aktifkan izin lalu coba lagi."); return false;
                 }
                 File folder=new File(Environment.getExternalStoragePublicDirectory(
                     Environment.DIRECTORY_PICTURES),"Auto Ling");
