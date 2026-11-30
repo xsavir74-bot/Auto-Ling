@@ -73,9 +73,9 @@ public class CaptureService extends Service {
                     framePending=false;
                     Bitmap bitmap=toBitmap(image);
                     if (bitmap!=null) {
-                        analyze(bitmap);
+                        boolean saved=analyze(bitmap);
                         bitmap.recycle();
-                        showMessage("Frame berhasil diproses. Cek Galeri > Pictures > Auto Ling.");
+                        if (saved) showMessage("Foto tersimpan. Cek Galeri > Pictures > Auto Ling.");
                     } else {
                         showMessage("Frame layar kosong. Coba tekan lagi.");
                     }
@@ -107,7 +107,7 @@ public class CaptureService extends Service {
         }
         return Bitmap.createBitmap(colors,width,height,Bitmap.Config.ARGB_8888);
     }
-    private void analyze(Bitmap bitmap) {
+    private boolean analyze(Bitmap bitmap) {
         List<FrameAnalyzer.Line> lines=FrameAnalyzer.findLineCandidates(bitmap);
         StringBuilder report=new StringBuilder("Frame uji ").append(bitmap.getWidth())
             .append("x").append(bitmap.getHeight()).append("; kandidat garis: ").append(lines.size());
@@ -119,8 +119,10 @@ public class CaptureService extends Service {
         report.append(". Kandidat tepi/garis saja, BELUM klasifikasi pedang Ling.");
         android.util.Log.i("AutoLing",report.toString());
         Bitmap annotated=drawCandidates(bitmap,lines);
-        try { saveDiagnosticFrame(annotated); }
+        boolean saved=false;
+        try { saved=saveDiagnosticFrame(annotated); }
         finally { if (annotated!=bitmap) annotated.recycle(); }
+        return saved;
     }
     private Bitmap drawCandidates(Bitmap source,List<FrameAnalyzer.Line> lines) {
         Bitmap out=source.copy(Bitmap.Config.ARGB_8888,true);
@@ -147,10 +149,8 @@ public class CaptureService extends Service {
         canvas.drawText("AUTO LING - KANDIDAT GARIS (BUKAN PEDANG)",18,Math.max(36,source.getHeight()*0.06f),label);
         return out;
     }
-    private volatile boolean saveSucceeded=false;
-    private void saveDiagnosticFrame(Bitmap bitmap) {
+    private boolean saveDiagnosticFrame(Bitmap bitmap) {
         OutputStream stream=null; Uri uri=null;
-        saveSucceeded=false;
         try {
             String name="AutoLing_Uji_"+System.currentTimeMillis()+".jpg";
             ContentValues values=new ContentValues();
@@ -180,12 +180,13 @@ public class CaptureService extends Service {
                 ContentValues done=new ContentValues(); done.put(MediaStore.Images.Media.IS_PENDING,0);
                 getContentResolver().update(uri,done,null,null);
             }
-            saveSucceeded=true;
             android.util.Log.i("AutoLing","Foto diagnostik tersimpan: "+uri);
+            return true;
         } catch (Exception e) {
             if (uri!=null) getContentResolver().delete(uri,null,null);
             android.util.Log.e("AutoLing","Gagal menyimpan foto diagnostik",e);
             showMessage("Foto gagal disimpan: " + e.getClass().getSimpleName());
+            return false;
         } finally { if (stream!=null) try { stream.close(); } catch (Exception ignored) {} }
     }
     private void showMessage(String message) {
